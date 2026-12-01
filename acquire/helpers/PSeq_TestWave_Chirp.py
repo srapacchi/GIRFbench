@@ -5,6 +5,79 @@ from scipy.signal import windows
 from .PSeq_TestWave import PSeq_TestWave
 
 
+def get_chirp_sinenv(dt, t_chirp, f1, f2, max_krange=None, max_kmax=None, gmax=30e-3, smax=100):
+    """
+    Design a chirp waveform subject to moment constraints.
+
+    Parameters
+    ----------
+    dt : float
+        Raster time [seconds]
+    t_chirp : float
+        Duration of the chirp [seconds]
+    f1 : float
+        Starting frequency [Hz]
+    f2 : float
+        Ending frequency [Hz]
+    max_krange : float, optional
+        Maximum range of M0 [1/m]
+    max_kmax : int, optional
+        Maximum absolute M0 [1/m]
+    gmax : float, optional
+        Maximum gradient strength [T/m], by default 30e-3
+    smax : int, optional
+        Maximum slew rate [T/m/s], by default 100
+
+    Returns
+    -------
+    ndarray
+        The chirp waveform [T/m] with raster time dt
+    """
+    # doi: 10.1002/mrm.23217
+    tt = np.arange(0, t_chirp, dt)
+    ft = f1 + (f2 - f1) * tt / t_chirp
+
+    Gct = gmax * np.sin(2 * np.pi * (f1 * tt + (f2 - f1) * tt**2 / 2 / t_chirp))
+
+    senv = smax / (2 * np.pi * gmax * ft + 1e-16)
+    senv[senv > 1] = 1
+    senv = senv * np.sin(np.pi * tt / t_chirp)**2
+    # 
+
+    blip = senv * Gct
+
+    m0_min, m0_max = get_m0_range(blip, dt)
+    if max_kmax is not None:
+        if m0_max <= max_kmax:
+            np.hstack([blip, 0])
+        else:
+            return get_chirp_sinenv(
+                dt,
+                t_chirp,
+                f1,
+                f2,
+                max_krange,
+                max_kmax,
+                0.99 * max_kmax / m0_max * gmax,
+                smax,
+            )
+    if max_krange is not None:
+        if (m0_max - m0_min) <= max_krange:
+            np.hstack([blip, 0])
+        else:
+            return get_chirp_sinenv(
+                dt,
+                t_chirp,
+                f1,
+                f2,
+                max_krange,
+                max_kmax,
+                0.99 * max_krange / (m0_max - m0_min) * gmax,
+                smax,
+            )
+
+    return np.hstack([blip, 0])
+
 def get_chirp(dt, t_chirp, f1, f2, max_krange=None, max_kmax=None, gmax=30e-3, smax=100):
     """
     Design a chirp waveform subject to moment constraints.
@@ -125,8 +198,8 @@ def prep_all_chirps(
     dt=10e-6,
     gmax=30e-3,
     smax=150,
-    all_f2=(5e3, 15e3),
-    all_t_chirp=(20e-3, 40e-3),
+    all_f2=(1e3, 5e3, 10e3, 15e3, 20e3),
+    all_t_chirp=( 40e-3,),
 ):
     """
     Compute all chirp waveforms for testing.
@@ -139,9 +212,9 @@ def prep_all_chirps(
     all_chirps = []
     for f2 in all_f2:
         for t_chirp in all_t_chirp:
-            chirp = get_chirp(dt, t_chirp, f1, f2, gmax=gmax, smax=smax, max_kmax=0.3 / thickness)
+            chirp = get_chirp(dt, t_chirp, f1, f2, gmax=gmax, smax=smax, max_kmax=0.6 / thickness)
 
-            chirp_r = get_chirp(
+            chirp2 = get_chirp_sinenv(
                 dt,
                 t_chirp,
                 f1,
@@ -150,8 +223,8 @@ def prep_all_chirps(
                 smax=smax,
                 max_krange=0.6 / thickness,
             )
-            chirp2 = trap_balance(chirp_r, dt, delay=0.5e-3, gmax=0.9 * gmax, smax=0.9 * smax)
-            chirp3 = trap_balance(chirp_r, dt, delay=2e-3, gmax=0.9 * gmax, smax=0.9 * smax)
+            chirp3 = trap_balance(chirp2, dt, delay=0.5e-3, gmax=0.9 * gmax, smax=0.9 * smax)
+            
 
             areas = [gamma * dt * chirp.sum(), gamma * dt * chirp2.sum(), gamma * dt * chirp3.sum()]
 
@@ -179,11 +252,12 @@ def prep_all_chirps(
                 {
                     'f2': f2,
                     't_chirp': t_chirp,
-                    'mode': 2,
+                    'mode': 1,
                     'chirp': chirp3,
                     'area': areas[2],
                 },
             )
+          
 
     return all_chirps
 

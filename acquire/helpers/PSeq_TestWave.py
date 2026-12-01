@@ -17,8 +17,8 @@ class PSeq_TestWave(PSeq_Base):
         self,
         pparams,
         do_adc=True,
-        dt_adc=4e-6,
-        N_adc=20000,
+        dt_adc=5e-6,
+        N_adc=8192,
         total_duration=100e-3,
         adc_delay=1e-3,
         slew=None,
@@ -85,7 +85,7 @@ class PSeq_TestWave(PSeq_Base):
 
             if pp.calc_duration(self.adc) > self.total_duration:
                 print(
-                    'WARNING: ADC duration longer than total_duration, this is probably unintended',
+                    'WARNING: ADC duration longer than total_duration, this is probbaly unintended',
                 )
 
         self.duration_delay = pp.make_delay(self.total_duration)
@@ -96,7 +96,8 @@ class PSeq_TestWave(PSeq_Base):
         """Abstract base class for deriving the test waveforms."""
         raise NotImplementedError
 
-    def build_blocks(self, idx=0, polarity=1):
+    # charles update: add channel as argument
+    def build_blocks(self, idx=0, polarity=1):#, channels=('x', 'y', 'z')):
         """Buld sequence blocks.
 
         Parameters
@@ -120,10 +121,10 @@ class PSeq_TestWave(PSeq_Base):
         blocks_to_play = []
 
         if polarity == 1:
-            self.all_test_waves[idx].channel = self.pparams.channels[2]
+            self.all_test_waves[idx].channel = self.pparams.channels[2] # self.pparams.
             blocks_to_play.append(self.all_test_waves[idx])
         elif polarity == -1:
-            self.all_test_waves_neg[idx].channel = self.pparams.channels[2]
+            self.all_test_waves_neg[idx].channel = self.pparams.channels[2] # self.pparams.
             blocks_to_play.append(self.all_test_waves_neg[idx])
 
         if self.do_adc:
