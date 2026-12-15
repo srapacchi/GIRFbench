@@ -86,4 +86,4 @@ matplotlib==3.10.7
 pillow==11.3.0
 pyparsing==3.2.5
 pypulseq==1.4.2.post1
-twixtools==0.24
+twixtools @ git+https://github.com/pehses/twixtools@ff16a9c085a1f8f844d802fe4553466bf3052623  # GitHub main (0.25.dev5); switch back to a PyPI pin once >0.24 is released
